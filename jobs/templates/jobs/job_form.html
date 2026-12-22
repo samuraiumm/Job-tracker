@@ -1,6 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}Edit job{% else %}Add job{% endif %}{% endblock %}
 {% block content %}
+{% if not object %}
+<div class="card mb-4 max-w-2xl">
+  <h2 class="mb-1 text-lg font-semibold text-white">Import from a job link</h2>
+  <p class="mb-3 text-xs text-slate-500">Paste the link to a job post and I'll fill in the form. You can review everything before saving.</p>
+  <div class="flex gap-2">
+    <input id="import-url" type="url" class="input" placeholder="https://www.linkedin.com/jobs/view/…" autocomplete="off">
+    <button id="import-url-btn" type="button" class="btn btn-primary whitespace-nowrap">Fetch details</button>
+  </div>
+  <details class="mt-3">
+    <summary class="cursor-pointer text-sm text-slate-400 hover:text-slate-200">Link blocked? Paste the job description instead</summary>
+    <textarea id="import-text" rows="5" class="input mt-2" placeholder="Paste the job description here…"></textarea>
+    <button id="import-text-btn" type="button" class="btn mt-2">Extract from text</button>
+  </details>
+  <p id="import-status" class="mt-3 hidden text-sm" role="status"></p>
+</div>
+{% endif %}
 <div class="card max-w-2xl">
   <h2 class="mb-5 text-xl font-semibold text-white">{% if object %}Edit job{% else %}Add job{% endif %}</h2>
   <form method="post" class="space-y-4">{% csrf_token %}
@@ -65,4 +81,73 @@
   </form>
 </div>
 {% if object %}{% include "jobs/_interviews.html" with job=object interviews=object.interviews.all form=interview_form %}{% else %}<p class="mt-3 max-w-2xl text-sm text-slate-500">Save the job first, then you can add interview dates and times here.</p>{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if not object %}
+<script>
+(function () {
+  const urlInput = document.getElementById('import-url');
+  const textInput = document.getElementById('import-text');
+  const statusEl = document.getElementById('import-status');
+  const buttons = [document.getElementById('import-url-btn'), document.getElementById('import-text-btn')];
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const importUrl = '{% url "job_import" %}';
+
+  function show(message, kind, extra) {
+    statusEl.className = 'mt-3 text-sm ' + (kind === 'error' ? 'text-red-400' : 'text-green-400');
+    statusEl.textContent = message;
+    (extra || []).forEach(w => {
+      const p = document.createElement('p');
+      p.className = 'mt-1 text-amber-300';
+      p.textContent = w;
+      statusEl.appendChild(p);
+    });
+  }
+
+  function fill(fields) {
+    Object.entries(fields).forEach(([name, value]) => {
+      const el = document.querySelector('form [name="' + name + '"]');
+      if (!el) return;
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));   // also triggers the duplicate check
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  async function run(body) {
+    buttons.forEach(b => b.disabled = true);
+    show('Reading the page…', 'ok');
+    try {
+      const res = await fetch(importUrl, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(body),
+      });
+      const data = await res.json();
+      if (!data.ok) { show(data.error || 'Something went wrong.', 'error'); return; }
+      fill(data.fields);
+      const filled = data.found.length ? 'Filled: ' + data.found.join(', ') + '. Please review, then save.' : 'Nothing could be filled.';
+      show(filled, 'ok', data.warnings);
+    } catch (e) {
+      show('Could not reach the server. Try again.', 'error');
+    } finally {
+      buttons.forEach(b => b.disabled = false);
+    }
+  }
+
+  document.getElementById('import-url-btn').addEventListener('click', () => {
+    const url = urlInput.value.trim();
+    if (!url) { show('Paste a job link first.', 'error'); return; }
+    run({ url });
+  });
+  urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('import-url-btn').click(); } });
+  document.getElementById('import-text-btn').addEventListener('click', () => {
+    const text = textInput.value.trim();
+    if (!text) { show('Paste the job description first.', 'error'); return; }
+    run({ text });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

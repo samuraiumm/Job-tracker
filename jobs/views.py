@@ -13,6 +13,7 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, ListView, TemplateView, UpdateView
 
 from .forms import InterviewForm, JobForm, find_duplicates
+from .importer import ImportFailed, import_from_text, import_from_url
 from .models import Interview, Job
 
 
@@ -327,3 +328,23 @@ class BoardReorderView(LoginRequiredMixin, View):
             jobs[pk].board_order = index
         Job.objects.bulk_update(jobs.values(), ["status", "board_order"])
         return JsonResponse({"ok": True})
+
+
+class JobImportView(LoginRequiredMixin, View):
+    """Fetches a pasted job link (or reads pasted text) and returns form values as JSON."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        url = (request.POST.get("url") or "").strip()
+        text = (request.POST.get("text") or "").strip()
+        try:
+            if url:
+                result = import_from_url(url)
+            elif text:
+                result = import_from_text(text)
+            else:
+                return JsonResponse({"ok": False, "error": "Paste a job link or the job description."}, status=400)
+        except ImportFailed as exc:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=422)
+        return JsonResponse({"ok": True, **result})
