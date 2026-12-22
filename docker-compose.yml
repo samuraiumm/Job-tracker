@@ -1,14 +1,15 @@
+# Configuration is read from a local .env file (copy .env.example to .env first).
 services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_DB: jobtracker
-      POSTGRES_USER: jobtracker
-      POSTGRES_PASSWORD: jobtracker
+      POSTGRES_DB: ${DB_NAME:-jobtracker}
+      POSTGRES_USER: ${DB_USER:-jobtracker}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (copy .env.example to .env)}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jobtracker"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-jobtracker} -d ${DB_NAME:-jobtracker}"]
       interval: 5s
       retries: 10
 
@@ -19,10 +20,13 @@ services:
       - .:/app
     ports:
       - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
     environment:
-      DB_NAME: jobtracker
-      DB_USER: jobtracker
-      DB_PASSWORD: jobtracker
+      DB_NAME: ${DB_NAME:-jobtracker}
+      DB_USER: ${DB_USER:-jobtracker}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (copy .env.example to .env)}
       DB_HOST: db
     depends_on:
       db:
