@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit job{% else %}Add job{% endif %}{% endblock %}
+{% block content %}
+<div class="card max-w-2xl">
+  <h2 class="mb-5 text-xl font-semibold text-white">{% if object %}Edit job{% else %}Add job{% endif %}</h2>
+  <form method="post" class="space-y-4">{% csrf_token %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "jobs/_field.html" with field=form.company %}
+      {% include "jobs/_field.html" with field=form.position %}
+    </div>
+
+    <div id="dup-hint">
+      {% if form.duplicates %}
+      <div class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+        <p class="font-medium">You already have an application for this role.</p>
+        <p class="text-amber-200/80">If you're applying through another platform on purpose, you can save it anyway.</p>
+        {% include "jobs/_duplicate_list.html" with duplicates=form.duplicates %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "jobs/_field.html" with field=form.platform %}
+      {% include "jobs/_field.html" with field=form.status %}
+      {% include "jobs/_field.html" with field=form.applied_date %}
+      {% include "jobs/_field.html" with field=form.follow_up_date %}
+    </div>
+
+    <fieldset class="rounded-xl border border-white/10 p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Location &amp; pay</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "jobs/_field.html" with field=form.location %}
+        {% include "jobs/_field.html" with field=form.work_mode %}
+      </div>
+      <div class="mt-4 grid gap-4 grid-cols-2 sm:grid-cols-4">
+        {% include "jobs/_field.html" with field=form.salary_currency %}
+        {% include "jobs/_field.html" with field=form.salary_min %}
+        {% include "jobs/_field.html" with field=form.salary_max %}
+        {% include "jobs/_field.html" with field=form.salary_period %}
+      </div>
+    </fieldset>
+
+    <fieldset class="rounded-xl border border-white/10 p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Recruiter contact</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">{% include "jobs/_field.html" with field=form.recruiter_name %}</div>
+        {% include "jobs/_field.html" with field=form.recruiter_email %}
+        {% include "jobs/_field.html" with field=form.recruiter_phone %}
+      </div>
+    </fieldset>
+
+    {% include "jobs/_field.html" with field=form.url %}
+    {% include "jobs/_field.html" with field=form.notes %}
+
+    {% for error in form.non_field_errors %}{% if form.duplicates == None or not form.duplicates %}<p class="text-sm text-red-400">{{ error }}</p>{% endif %}{% endfor %}
+
+    <div class="flex gap-2">
+      {% if form.duplicates %}
+      <button class="btn btn-primary" type="submit" name="confirm_duplicate" value="{{ form.duplicate_key }}">Save anyway</button>
+      {% else %}
+      <button class="btn btn-primary" type="submit">Save</button>
+      {% endif %}
+      <a class="btn" href="{% url 'job_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% if object %}{% include "jobs/_interviews.html" with job=object interviews=object.interviews.all form=interview_form %}{% else %}<p class="mt-3 max-w-2xl text-sm text-slate-500">Save the job first, then you can add interview dates and times here.</p>{% endif %}
+{% endblock %}

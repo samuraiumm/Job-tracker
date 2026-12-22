@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Job Tracker{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style type="text/tailwindcss">
+    @layer base {
+      body { @apply bg-[#0b1018] text-slate-200 antialiased; font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+      select option { background: #121a26; color: #e2e8f0; }
+      input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.7); }
+    }
+    @layer components {
+      .btn { @apply inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:bg-white/10; }
+      .btn-primary { @apply border-transparent bg-gradient-to-r from-blue-500 to-indigo-500 text-white hover:from-blue-400 hover:to-indigo-400; }
+      .btn-danger { @apply border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20; }
+      .card { @apply rounded-2xl border border-white/10 bg-[#121a26] p-5; }
+      .field-label { @apply mb-1 block text-sm font-medium text-slate-400; }
+      .input { @apply w-full rounded-lg border border-white/10 bg-[#0b1018] px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500; }
+      .badge { @apply rounded-full px-2 py-0.5 text-xs font-medium; }
+      .nav-link { @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-slate-100; }
+      .nav-link.active { @apply bg-white/10 text-white; }
+      .st-wishlist { @apply bg-slate-500/20 text-slate-300; }
+      .st-applied { @apply bg-blue-500/20 text-blue-300; }
+      .st-interview { @apply bg-amber-500/20 text-amber-300; }
+      .st-offer { @apply bg-green-500/20 text-green-300; }
+      .st-rejected { @apply bg-red-500/20 text-red-300; }
+    }
+  </style>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% if user.is_authenticated %}
+{% with page=request.resolver_match.url_name %}
+<div class="min-h-screen lg:pl-64">
+  <div id="overlay" class="fixed inset-0 z-30 hidden bg-black/60 lg:hidden" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full border-r border-white/10 bg-[#0f1520] transition-transform lg:translate-x-0">
+    <div class="flex h-16 items-center gap-2 border-b border-white/10 px-5">
+      <span class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-500 to-fuchsia-500">
+        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7H4a1 1 0 00-1 1v10a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1zM16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+      </span>
+      <span class="text-lg font-semibold text-white">Job Tracker</span>
+    </div>
+    <nav class="space-y-1 p-3">
+      <p class="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Overview</p>
+      <a href="{% url 'dashboard' %}" class="nav-link {% if page == 'dashboard' %}active{% endif %}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>Dashboard</a>
+      <a href="{% url 'job_board' %}" class="nav-link {% if page == 'job_board' %}active{% endif %}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v13h-4z"/></svg>Board</a>
+      <a href="{% url 'job_list' %}" class="nav-link {% if page == 'job_list' or page == 'job_edit' or page == 'job_delete' %}active{% endif %}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>All jobs</a>
+      <a href="{% url 'job_create' %}" class="nav-link {% if page == 'job_create' %}active{% endif %}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>Add job</a>
+      {% if user.is_staff %}
+      <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">Admin</p>
+      <a href="{% url 'admin:index' %}" class="nav-link">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>Django admin</a>
+      {% endif %}
+    </nav>
+  </aside>
+
+  <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/10 bg-[#0b1018]/90 px-4 backdrop-blur sm:px-6">
+    <button class="btn !p-2 lg:hidden" onclick="toggleSidebar()" aria-label="Menu">
+      <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <form action="{% url 'job_list' %}" method="get" class="relative max-w-xl flex-1">
+      <svg class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" name="q" placeholder="Search company or position" class="input !rounded-full !pl-9">
+    </form>
+    <div class="ml-auto flex items-center gap-3">
+      <span class="hidden text-sm text-slate-400 sm:block">{{ user.username }}</span>
+      <span class="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-fuchsia-500 text-sm font-semibold text-white">{{ user.username|first|upper }}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" type="submit">Log out</button></form>
+    </div>
+  </header>
+
+  <main class="mx-auto {% block main_width %}max-w-6xl{% endblock %} px-4 py-6 sm:px-6">{% block content %}{% endblock %}</main>
+</div>
+{% endwith %}
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    document.getElementById('overlay').classList.toggle('hidden');
+  }
+</script>
+{% else %}
+<main class="mx-auto max-w-6xl px-4 py-6">{% block guest %}{% endblock %}</main>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

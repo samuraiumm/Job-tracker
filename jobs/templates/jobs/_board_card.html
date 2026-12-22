@@ -1,0 +1,17 @@
+<article class="kanban-card cursor-grab rounded-xl border border-white/10 bg-[#121a26] p-3 shadow-sm hover:border-white/25 active:cursor-grabbing" data-id="{{ job.pk }}">
+  <a href="{% url 'job_edit' job.pk %}" class="block text-sm font-medium text-slate-100 hover:underline">{{ job.position }}</a>
+  <p class="text-xs text-slate-400">{{ job.company }}</p>
+  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+    <span class="rounded-full bg-white/10 px-2 py-0.5 text-slate-300">{{ job.get_platform_display }}</span>
+    {% if job.location_display %}<span class="text-slate-500">{{ job.location_display }}</span>{% endif %}
+  </div>
+  {% if job.salary_display %}<p class="mt-1.5 text-xs text-slate-500">{{ job.salary_display }}</p>{% endif %}
+  {% if job.next_interview %}
+  <p class="mt-2 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] text-amber-300">Interview · {{ job.next_interview|date:"D, M j · g:i A" }}</p>
+  {% endif %}
+  {% if job.follow_up_date %}
+  <p {% if job.follow_up_overdue %}data-overdue class="mt-2 text-[11px] font-medium text-red-400"{% else %}class="mt-2 text-[11px] text-slate-500"{% endif %}>
+    Follow up {{ job.follow_up_date|date:"M j" }}{% if job.follow_up_overdue %} · overdue{% endif %}
+  </p>
+  {% endif %}
+</article>

@@ -1,0 +1,21 @@
+{% if jobs %}
+<table class="w-full text-left text-sm">
+  <thead class="text-slate-400">
+    <tr class="border-b border-white/10"><th class="py-2">Position</th><th>Company</th><th>Platform</th><th>Salary</th><th>Status</th><th>Applied</th><th>Follow-up</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for job in jobs %}{% include "jobs/_job_row.html" %}{% endfor %}
+  </tbody>
+</table>
+{% if is_paginated %}
+<div class="mt-4 flex items-center justify-between text-sm text-slate-400">
+  <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  <span class="flex gap-2">
+    {% if page_obj.has_previous %}<a class="btn" href="?page={{ page_obj.previous_page_number }}&{{ qs }}" hx-get="?page={{ page_obj.previous_page_number }}&{{ qs }}" hx-target="#job-results" hx-push-url="true">&larr; Prev</a>{% endif %}
+    {% if page_obj.has_next %}<a class="btn" href="?page={{ page_obj.next_page_number }}&{{ qs }}" hx-get="?page={{ page_obj.next_page_number }}&{{ qs }}" hx-target="#job-results" hx-push-url="true">Next &rarr;</a>{% endif %}
+  </span>
+</div>
+{% endif %}
+{% else %}
+<p class="py-6 text-center text-slate-400">No jobs found. <a class="text-blue-400 underline" href="{% url 'job_create' %}">Add one</a>.</p>
+{% endif %}

@@ -1,0 +1,22 @@
+<tr class="border-b border-white/5 last:border-0">
+  <td class="py-2.5"><span class="font-medium text-slate-100">{% if job.url %}<a class="text-blue-400 hover:underline" href="{{ job.url }}" target="_blank" rel="noopener">{{ job.position }}</a>{% else %}{{ job.position }}{% endif %}</span>{% if job.location_display %}<span class="block text-xs text-slate-500">{{ job.location_display }}</span>{% endif %}</td>
+  <td class="text-slate-300">{{ job.company }}</td>
+  <td class="text-slate-400">{{ job.get_platform_display }}</td>
+  <td class="whitespace-nowrap text-slate-400">{{ job.salary_display|default:"—" }}</td>
+  <td>
+    <select name="status" class="badge st-{{ job.status }} cursor-pointer border-0"
+      hx-post="{% url 'job_status' job.pk %}" hx-trigger="change" hx-target="closest tr" hx-swap="outerHTML">
+      {% for value, label in job.Status.choices %}
+      <option value="{{ value }}" {% if value == job.status %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </td>
+  <td class="text-slate-500">{{ job.applied_date|date:"M j, Y"|default:"—" }}</td>
+  <td>{% if job.follow_up_date %}<span class="{% if job.follow_up_overdue %}font-medium text-red-400{% else %}text-slate-400{% endif %}">{{ job.follow_up_date|date:"M j" }}{% if job.follow_up_overdue %} · overdue{% endif %}</span>{% else %}<span class="text-slate-600">—</span>{% endif %}</td>
+  <td class="space-x-1 whitespace-nowrap text-right">
+    <a class="btn" href="{% url 'job_edit' job.pk %}">Edit</a>
+    <a class="btn btn-danger" href="{% url 'job_delete' job.pk %}"
+       hx-post="{% url 'job_delete' job.pk %}" hx-confirm="Delete {{ job.position }} @ {{ job.company }}?"
+       hx-target="closest tr" hx-swap="outerHTML swap:200ms">Delete</a>
+  </td>
+</tr>

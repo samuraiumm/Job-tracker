@@ -1,0 +1,38 @@
+<div id="interviews" class="card mt-4 max-w-2xl">
+  <h2 class="mb-1 text-lg font-semibold text-white">Interviews</h2>
+  <p class="mb-4 text-xs text-slate-500">Saved right away. No need to press Save on the job form.</p>
+
+  {% if interviews %}
+  <ul class="mb-5 divide-y divide-white/5">
+    {% for i in interviews %}
+    <li class="flex items-start justify-between gap-3 py-3 {% if not i.is_upcoming %}opacity-60{% endif %}">
+      <div class="min-w-0">
+        <p class="text-sm font-medium text-slate-100">
+          {{ i.scheduled_at|date:"D, M j, Y · g:i A" }}
+          <span class="badge ml-1 {% if i.is_upcoming %}st-interview{% else %}st-wishlist{% endif %}">{{ i.get_kind_display }}{% if not i.is_upcoming %} · past{% endif %}</span>
+        </p>
+        {% if i.where %}
+        <p class="truncate text-sm text-slate-400">
+          {% if i.where_is_link %}<a class="text-blue-400 hover:underline" href="{{ i.where }}" target="_blank" rel="noopener">{{ i.where }}</a>{% else %}{{ i.where }}{% endif %}
+        </p>
+        {% endif %}
+        {% if i.notes %}<p class="mt-1 whitespace-pre-line text-xs text-slate-500">{{ i.notes }}</p>{% endif %}
+      </div>
+      <button type="button" class="btn btn-danger !px-2 !py-1 text-xs"
+              hx-post="{% url 'interview_delete' i.pk %}" hx-confirm="Delete this interview?"
+              hx-target="#interviews" hx-swap="outerHTML">Delete</button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mb-5 text-sm text-slate-500">No interviews yet.</p>
+  {% endif %}
+
+  <form hx-post="{% url 'interview_add' job.pk %}" hx-target="#interviews" hx-swap="outerHTML" class="grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2">
+    {% include "jobs/_field.html" with field=form.scheduled_at %}
+    {% include "jobs/_field.html" with field=form.kind %}
+    <div class="sm:col-span-2">{% include "jobs/_field.html" with field=form.where %}</div>
+    <div class="sm:col-span-2">{% include "jobs/_field.html" with field=form.notes %}</div>
+    <div class="sm:col-span-2"><button class="btn btn-primary" type="submit">+ Add interview</button></div>
+  </form>
+</div>

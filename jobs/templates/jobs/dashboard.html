@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Job Tracker{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold text-white">Dashboard</h1>
+    <p class="text-sm text-slate-400">Your job search at a glance.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'job_create' %}">+ Add job</a>
+</div>
+
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {% for s in stats %}
+  <div class="card">
+    <div class="flex items-center justify-between">
+      <span class="text-sm text-slate-400">{{ s.label }}</span>
+      <span class="grid h-10 w-10 place-items-center rounded-xl {{ s.chip }}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ s.icon }}"/></svg>
+      </span>
+    </div>
+    <p class="mt-2 text-3xl font-semibold text-white">{{ s.value }}</p>
+    <p class="mt-1 text-xs text-slate-500">{{ s.note }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-3">
+  <div class="card lg:col-span-2">
+    <h2 class="font-semibold text-white">Applications over time</h2>
+    <p class="mb-3 text-xs text-slate-500">Last 6 months, by applied date</p>
+    <div class="h-64"><canvas id="monthChart"></canvas></div>
+  </div>
+  <div class="card">
+    <h2 class="font-semibold text-white">Status breakdown</h2>
+    <p class="mb-3 text-xs text-slate-500">All applications</p>
+    {% if total %}
+    <div class="relative mx-auto h-48 w-48">
+      <canvas id="statusChart"></canvas>
+      <div class="pointer-events-none absolute inset-0 grid place-items-center text-center">
+        <div><p class="text-3xl font-semibold text-white">{{ total }}</p><p class="text-xs text-slate-400">Total</p></div>
+      </div>
+    </div>
+    <ul class="mt-4 space-y-2 text-sm">
+      {% for row in breakdown %}
+      <li class="flex items-center justify-between">
+        <span class="flex items-center gap-2 text-slate-300"><span class="h-2.5 w-2.5 rounded-full" style="background:{{ row.color }}"></span>{{ row.label }}</span>
+        <span class="text-slate-400">{{ row.count }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="py-10 text-center text-sm text-slate-500">No data yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <div class="card">
+    <h2 class="font-semibold text-white">Upcoming interviews</h2>
+    <p class="mb-3 text-xs text-slate-500">Your next scheduled interviews</p>
+    {% if upcoming_interviews %}
+    <ul class="divide-y divide-white/5">
+      {% for i in upcoming_interviews %}
+      <li class="flex items-center justify-between gap-3 py-2.5">
+        <div class="min-w-0">
+          <a class="block truncate text-sm font-medium text-slate-100 hover:underline" href="{% url 'job_edit' i.job.pk %}">{{ i.job.position }} @ {{ i.job.company }}</a>
+          <p class="truncate text-xs text-slate-500">{{ i.get_kind_display }}{% if i.where %} · {{ i.where }}{% endif %}</p>
+        </div>
+        <span class="badge whitespace-nowrap st-interview">{{ i.scheduled_at|date:"D, M j · g:i A" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="py-8 text-center text-sm text-slate-500">No interviews scheduled. Open a job to add one.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="font-semibold text-white">Follow-ups</h2>
+    <p class="mb-3 text-xs text-slate-500">Open applications due within 7 days, or overdue</p>
+    {% if follow_ups %}
+    <ul class="divide-y divide-white/5">
+      {% for job in follow_ups %}
+      <li class="flex items-center justify-between gap-3 py-2.5">
+        <div class="min-w-0">
+          <a class="block truncate text-sm font-medium text-slate-100 hover:underline" href="{% url 'job_edit' job.pk %}">{{ job.position }}</a>
+          <p class="truncate text-xs text-slate-500">{{ job.company }} · {{ job.get_platform_display }}{% if job.recruiter_name %} · {{ job.recruiter_name }}{% endif %}</p>
+        </div>
+        <span class="badge whitespace-nowrap {% if job.follow_up_overdue %}bg-red-500/20 text-red-300{% else %}bg-amber-500/20 text-amber-300{% endif %}">
+          {% if job.follow_up_overdue %}Overdue · {% endif %}{{ job.follow_up_date|date:"M j" }}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="py-8 text-center text-sm text-slate-500">You're all caught up. Set a follow-up date when adding a job.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mt-4">
+  <h2 class="font-semibold text-white">Applications by platform</h2>
+  <p class="mb-4 text-xs text-slate-500">Where you apply, and how often they reply (interview, offer or rejection)</p>
+  {% if platform_rows %}
+  <ul class="grid gap-x-8 gap-y-4 md:grid-cols-2">
+    {% for p in platform_rows %}
+    <li>
+      <div class="mb-1 flex items-center justify-between text-sm">
+        <span class="font-medium text-slate-200">{{ p.label }}</span>
+        <span class="text-slate-400">{{ p.count }} app{{ p.count|pluralize }} · {{ p.reply_rate }}% replied</span>
+      </div>
+      <div class="h-2 overflow-hidden rounded-full bg-white/5">
+        <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500" style="width: {{ p.width }}%"></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="py-8 text-center text-sm text-slate-500">No applications yet.</p>
+  {% endif %}
+</div>
+
+<div class="card mt-4">
+  <div class="mb-3 flex items-center justify-between">
+    <h2 class="font-semibold text-white">Recent applications</h2>
+    <a class="text-sm text-blue-400 hover:underline" href="{% url 'job_list' %}">View all</a>
+  </div>
+  {% if recent %}
+  <table class="w-full text-left text-sm">
+    <thead class="text-slate-500"><tr class="border-b border-white/10"><th class="py-2">Position</th><th>Company</th><th>Status</th><th>Applied</th></tr></thead>
+    <tbody>
+      {% for job in recent %}
+      <tr class="border-b border-white/5 last:border-0">
+        <td class="py-2.5 font-medium text-slate-100"><a class="hover:underline" href="{% url 'job_edit' job.pk %}">{{ job.position }}</a></td>
+        <td class="text-slate-300">{{ job.company }}</td>
+        <td><span class="badge st-{{ job.status }}">{{ job.get_status_display }}</span></td>
+        <td class="text-slate-500">{{ job.applied_date|date:"M j, Y"|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="py-6 text-center text-sm text-slate-500">Nothing yet. <a class="text-blue-400 underline" href="{% url 'job_create' %}">Add your first job</a>.</p>
+  {% endif %}
+</div>
+{{ chart_data|json_script:"chart-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const data = JSON.parse(document.getElementById('chart-data').textContent);
+  Chart.defaults.color = '#94a3b8';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+  const mc = document.getElementById('monthChart');
+  if (mc) {
+    const g = mc.getContext('2d').createLinearGradient(0, 0, 0, 260);
+    g.addColorStop(0, '#6366f1'); g.addColorStop(1, '#3b82f6');
+    new Chart(mc, {
+      type: 'bar',
+      data: { labels: data.months.labels, datasets: [{ data: data.months.values, backgroundColor: g, borderRadius: 6, maxBarThickness: 36 }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+                 scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
+    });
+  }
+  const sc = document.getElementById('statusChart');
+  if (sc) {
+    new Chart(sc, {
+      type: 'doughnut',
+      data: { labels: data.status.labels, datasets: [{ data: data.status.values, backgroundColor: data.status.colors, borderWidth: 0 }] },
+      options: { cutout: '75%', plugins: { legend: { display: false } } }
+    });
+  }
+</script>
+{% endblock %}

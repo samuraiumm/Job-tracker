@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Board · Job Tracker{% endblock %}
+{% block main_width %}max-w-[1600px]{% endblock %}
+{% block content %}
+<style>
+  .sortable-ghost { opacity: .35; }
+  .sortable-chosen { box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .kanban-col:not(:has(.kanban-card))::before { content: "Drop jobs here"; display: grid; place-items: center; min-height: 80px; border: 1px dashed rgba(255,255,255,.1); border-radius: 12px; color: #475569; font-size: .75rem; }
+  .kanban-col.drag-over { background: rgba(59,130,246,.06); }
+</style>
+
+<div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold text-white">Board</h1>
+    <p class="text-sm text-slate-400">Drag a card to another column to update its status.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    {% include "jobs/_view_toggle.html" with active="board" %}
+    <a class="btn btn-primary" href="{% url 'job_create' %}">+ Add job</a>
+  </div>
+</div>
+
+<form method="get" class="mb-4 flex flex-wrap items-center gap-2">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search company, position or location" class="input !w-72">
+  <select name="platform" class="input !w-44" onchange="this.form.submit()">
+    <option value="">All platforms</option>
+    {% for value, label in platforms %}
+    <option value="{{ value }}" {% if value == current_platform %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  {% if q or current_platform %}<a class="text-sm text-slate-400 underline" href="{% url 'job_board' %}">Clear</a>{% endif %}
+</form>
+
+<div class="overflow-x-auto pb-4">
+  <div class="grid min-w-[1100px] grid-cols-5 gap-3">
+    {% for col in columns %}
+    <section class="flex flex-col rounded-2xl border border-white/10 bg-[#0f1520]">
+      <header class="flex items-center justify-between px-3 py-3">
+        <span class="flex items-center gap-2 text-sm font-semibold text-white">
+          <span class="h-2.5 w-2.5 rounded-full" style="background: {{ col.color }}"></span>{{ col.label }}
+        </span>
+        <span class="rounded-full bg-white/10 px-2 py-0.5 text-xs text-slate-300" data-count>{{ col.jobs|length }}</span>
+      </header>
+      <div class="kanban-col flex min-h-[140px] flex-1 flex-col gap-2 p-2 pt-0" data-status="{{ col.value }}">
+        {% for job in col.jobs %}{% include "jobs/_board_card.html" %}{% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script>
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const OPEN = ['applied', 'interview'];
+
+  function refreshCounts() {
+    document.querySelectorAll('.kanban-col').forEach(col => {
+      col.closest('section').querySelector('[data-count]').textContent = col.querySelectorAll('.kanban-card').length;
+    });
+  }
+
+  document.querySelectorAll('.kanban-col').forEach(col => {
+    new Sortable(col, {
+      group: 'jobs',
+      animation: 150,
+      filter: 'a',
+      preventOnFilter: false,
+      delay: 120,
+      delayOnTouchOnly: true,
+      onMove: e => { document.querySelectorAll('.kanban-col').forEach(c => c.classList.toggle('drag-over', c === e.to)); },
+      onEnd: async evt => {
+        document.querySelectorAll('.kanban-col').forEach(c => c.classList.remove('drag-over'));
+        const sameColumn = evt.from === evt.to;
+        if (sameColumn && evt.oldIndex === evt.newIndex) return;
+        const card = evt.item, status = evt.to.dataset.status;
+        // The destination column's cards, in the order they now appear.
+        const ids = [...evt.to.querySelectorAll('.kanban-card')].map(el => el.dataset.id).join(',');
+        refreshCounts();
+        try {
+          const res = await fetch('{% url "board_reorder" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ status, ids }),
+          });
+          if (!res.ok) throw new Error(res.status);
+          if (!OPEN.includes(status)) card.querySelectorAll('[data-overdue]').forEach(el => el.remove());
+        } catch (err) {
+          alert('Could not save that change. The board will reload.');
+          location.reload();
+        }
+      },
+    });
+  });
+</script>
+{% endblock %}

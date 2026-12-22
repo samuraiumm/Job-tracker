@@ -1,0 +1,4 @@
+<div class="inline-flex rounded-lg border border-white/10 bg-white/5 p-0.5 text-sm">
+  <a href="{% url 'job_list' %}" class="rounded-md px-3 py-1 {% if active == 'list' %}bg-white/15 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}">List</a>
+  <a href="{% url 'job_board' %}" class="rounded-md px-3 py-1 {% if active == 'board' %}bg-white/15 text-white{% else %}text-slate-400 hover:text-slate-200{% endif %}">Board</a>
+</div>

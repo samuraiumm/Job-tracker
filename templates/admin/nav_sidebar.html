@@ -1,0 +1,33 @@
+{% load i18n %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}" title="Collapse / expand menu"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+  <input type="search" id="nav-filter" hidden aria-hidden="true">
+
+  <a class="side-back" href="{% url 'dashboard' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>Back to app</a>
+
+  <p class="side-title">Manage data</p>
+  <a class="side-link {% if request.path == '/admin/' %}active{% endif %}" href="{% url 'admin:index' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg>Overview</a>
+  {% for app in available_apps %}{% for model in app.models %}{% if model.admin_url %}
+  <a class="side-link {% if model.admin_url in request.path %}active{% endif %}" href="{{ model.admin_url }}">
+    {% if model.object_name == 'Job' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7H4a1 1 0 00-1 1v10a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1zM16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+    {% elif model.object_name == 'User' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4 21a8 8 0 0116 0"/></svg>
+    {% else %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path stroke-linecap="round" d="M2 20a7 7 0 0114 0M17 11a3 3 0 100-6M22 20a6 6 0 00-4-5.6"/></svg>
+    {% endif %}
+    <span>{{ model.name }}</span>
+    {% if model.add_url %}<span class="side-add" title="Add {{ model.object_name|lower }}" onclick="event.preventDefault();event.stopPropagation();location.href='{{ model.add_url }}'">+</span>{% endif %}
+  </a>
+  {% endif %}{% endfor %}{% endfor %}
+
+  <p class="side-title">Shortcuts</p>
+  <a class="side-link" href="{% url 'job_board' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v13h-4z"/></svg>Board (app)</a>
+  <a class="side-link" href="{% url 'job_list' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>All jobs (app)</a>
+  <a class="side-link" href="{% url 'job_create' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>Add job (app)</a>
+</nav>

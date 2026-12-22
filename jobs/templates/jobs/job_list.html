@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}All jobs · Job Tracker{% endblock %}
+{% block content %}
+<div class="mb-1 flex items-center justify-between gap-3"><h1 class="text-2xl font-semibold text-white">All jobs</h1>{% include "jobs/_view_toggle.html" with active="list" %}</div>
+<div class="mb-4 mt-3 flex flex-wrap items-center gap-2">
+  <form method="get" class="flex flex-wrap items-center gap-2"
+        hx-get="{% url 'job_list' %}" hx-target="#job-results" hx-push-url="true"
+        hx-trigger="input delay:300ms from:input[name=q], change from:select[name=status], change from:select[name=platform], submit">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search company, position or location" class="input !w-64">
+    <select name="platform" class="input !w-44">
+      <option value="">All platforms</option>
+      {% for value, label in platforms %}
+      <option value="{{ value }}" {% if value == current_platform %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="input !w-40">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}
+      <option value="{{ value }}" {% if value == current_status %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn" type="submit">Filter</button></noscript>
+  </form>
+  <a class="btn btn-primary ml-auto" href="{% url 'job_create' %}">+ Add job</a>
+</div>
+<div id="job-results" class="card overflow-x-auto">
+  {% include "jobs/_job_results.html" %}
+</div>
+{% endblock %}

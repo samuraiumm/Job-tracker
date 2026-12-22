@@ -1,0 +1,8 @@
+<ul class="mt-2 space-y-1 text-sm">
+  {% for d in duplicates %}
+  <li>
+    <a class="underline" href="{% url 'job_edit' d.pk %}" target="_blank">{{ d.position }} @ {{ d.company }}</a>
+    <span class="text-amber-200/70">· {{ d.get_platform_display }} · {{ d.get_status_display }}{% if d.applied_date %} · applied {{ d.applied_date|date:"M j, Y" }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>

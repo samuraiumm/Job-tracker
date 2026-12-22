@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block guest %}
+<div class="card mx-auto mt-10 max-w-sm">
+  <h2 class="mb-4 text-xl font-semibold">Log in</h2>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<p class="mb-3 text-sm text-red-600">{{ form.non_field_errors.0 }}</p>{% endif %}
+    {% for field in form %}
+    <div class="mb-4"><label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% for error in field.errors %}<p class="mt-1 text-sm text-red-600">{{ error }}</p>{% endfor %}</div>
+    {% endfor %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn btn-primary w-full justify-center" type="submit">Log in</button>
+  </form>
+</div>
+{% endblock %}
