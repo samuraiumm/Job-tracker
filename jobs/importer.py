@@ -400,11 +400,72 @@ def import_from_url(url):
     return result
 
 
+_LABELLED = {
+    "position": re.compile(r"(?im)^[ \t]*(?:job[ \t]*title|position|role|vacancy)[ \t]*[:\-–][ \t]*(\S.{2,99})$"),
+    "company": re.compile(r"(?im)^[ \t]*(?:company|employer|organi[sz]ation)[ \t]*[:\-–][ \t]*(\S.{1,99})$"),
+    "location": re.compile(r"(?im)^[ \t]*(?:work[ \t]*location|job[ \t]*location|location)[ \t]*[:\-–][ \t]*(\S.{1,99})$"),
+}
+_JOB_REF_RE = re.compile(
+    r"(?im)^[ \t]*(?:job[ \t]*id|job[ \t]*ref(?:erence)?(?:[ \t]*(?:no|number|#))?|requisition(?:[ \t]*(?:id|no|number))?|req[ \t]*id)"
+    r"[ \t]*[:#\-–]?\s*(?=[\w\-/]*\d)([A-Za-z0-9][\w\-/]{2,30})\b"
+)
+_ABOUT_RE = re.compile(r"(?im)^[ \t]*About[ \t]+(?!the\b|us\b|this\b|you\b|our\b|me\b|your\b)(\S.{1,59}?)[ \t]*$")
+_INTRO_RE = re.compile(r"(?m)^(?!(?:Our|This|The|We|It|There|Working|You|Your)\b)([A-Z][A-Za-z0-9&.\- ]{1,40}?) is (?:a|an|the) ")
+_COMPANY_SUFFIX = re.compile(r"(?i)[,\s]+(?:inc\.?|incorporated|ltd\.?|limited|llc|plc|corp\.?|corporation|sdn\.?\s*bhd\.?|pte\.?\s*ltd\.?|berhad|bhd\.?)$")
+_TITLE_WORDS = re.compile(
+    r"(?i)\b(engineer|developer|analyst|manager|executive|specialist|officer|designer|intern(?:ship)?|consultant|"
+    r"technician|administrator|scientist|architect|programmer|coordinator|associate|lead|director|assistant)\b"
+)
+
+
+def details_from_text(text):
+    """Best-effort company / position / location / job reference from free text. Only returns what it is fairly sure of."""
+    found = {}
+    for key, pattern in _LABELLED.items():
+        m = pattern.search(text)
+        if m:
+            found[key] = m.group(1).strip()
+
+    if "company" not in found:
+        m = _ABOUT_RE.search(text)
+        company = _COMPANY_SUFFIX.sub("", m.group(1)).strip(" ,.") if m else ""
+        if not company:
+            m = _INTRO_RE.search(text)
+            company = m.group(1).strip() if m else ""
+        if company:
+            found["company"] = company
+
+    if "position" not in found:
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()][:6]
+        for line in lines:
+            if len(line) <= 80 and _TITLE_WORDS.search(line) and not line.endswith(".") and " is " not in line:
+                found["position"] = line
+                break
+
+    m = _JOB_REF_RE.search(text)
+    if m:
+        found["job_ref"] = m.group(1)
+    return found
+
+
 def import_from_text(text):
-    fields = {"notes": _clip(text.strip())}
+    text = text.strip()
+    details = details_from_text(text)
+    job_ref = details.pop("job_ref", "")
+    if job_ref:
+        body = _JOB_REF_RE.sub("", text, count=1).strip()  # the ID moves to a header line instead of repeating
+        notes = f"Job ID: {job_ref}\n\n{body}"
+    else:
+        notes = text
+
+    fields = {"notes": _clip(notes)}
+    fields.update(details)
     fields.update(salary_from_text(text))
     mode = work_mode_from_text(text)
     if mode:
         fields["work_mode"] = mode
-    warnings = ["From pasted text I can only fill the salary and work mode, and save the text in Notes. Fill in the rest yourself."]
+
+    warnings = ["Filled from pasted text, so these are best guesses. Please check them and fill in anything missing."]
+    if "position" not in fields:
+        warnings.append("I couldn't find a job title in the text. Please type it in.")
     return _result(fields, warnings)
